@@ -386,8 +386,7 @@ function colorizeSystems(line) {
  *
  * This is the single source of truth for "the vessel data we publish": the
  * micron page renders these lines under its "Vessel status" header, and the
- * LXMF Status command (commands/status.js) replies with exactly the same
- * lines, so the two views cannot drift apart.
+ * LXMF Status command (commands/status.js) uses the same built-in lines.
  *
  * @param {object} [telemetry] - Raw Signal K self-path values, as built by
  *   {@link telemetryContext}. The `position` key takes the
@@ -429,16 +428,7 @@ function telemetryLines(telemetry = {}) {
  * @returns {object} Raw telemetry keyed for {@link telemetryLines}.
  */
 function telemetryContext(app) {
-  const read = (path) => {
-    if (!app || typeof app.getSelfPath !== "function") {
-      return undefined;
-    }
-    try {
-      return app.getSelfPath(path);
-    } catch {
-      return undefined;
-    }
-  };
+  const read = (path) => readSelfPath(app, path);
   return {
     state: read("navigation.state"),
     position: read("navigation.position"),
@@ -453,6 +443,67 @@ function telemetryContext(app) {
     energyOutlook: read(ENERGY_OUTLOOK_PATH),
     tiles: read(TILE_STATUS_BASE),
   };
+}
+
+function readSelfPath(app, path) {
+  try {
+    return app?.getSelfPath?.(path);
+  } catch {
+    return undefined;
+  }
+}
+
+function singleLine(text) {
+  return typeof text === "string" ? text.replace(/\s+/gu, " ").trim() : "";
+}
+
+function formatExtraValue(reading, format) {
+  const wrapped = reading && typeof reading === "object" && "value" in reading;
+  const value = wrapped ? reading.value : reading;
+  const units = wrapped ? singleLine(reading.meta?.units) : "";
+  const display = format ?? "auto";
+  if (display === "auto" && typeof value === "string") {
+    return singleLine(value);
+  }
+  if (display === "auto" && typeof value === "boolean") {
+    return value ? "Yes" : "No";
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "";
+  }
+  if (display === "percent" || (display === "auto" && units === "ratio")) {
+    return `${(value * 100).toFixed(0)} %`;
+  }
+  if (display === "knots") {
+    return `${(value * MS_TO_KNOTS).toFixed(1)} kn`;
+  }
+  if (display === "celsius") {
+    return `${(value - 273.15).toFixed(1)} °C`;
+  }
+  return units ? `${value} ${units}` : String(value);
+}
+
+/** Read the configured scalar values for one output after checking crew access. */
+function extraTelemetryLines(app, entries, output) {
+  if (!Array.isArray(entries)) {
+    return [];
+  }
+  const lines = [];
+  for (const entry of entries) {
+    if (entry?.show_in !== output && entry?.show_in !== "both") {
+      continue;
+    }
+    const label = singleLine(entry.label);
+    const path = typeof entry.path === "string" ? entry.path.trim() : "";
+    if (!label || !path || !/^[^.\s]+(?:\.[^.\s]+)+$/u.test(path)) {
+      continue;
+    }
+    const value = formatExtraValue(readSelfPath(app, path), entry.format);
+    if (value) {
+      lines.push(`${label}: ${value}`);
+    }
+  }
+  return lines;
 }
 
 /**
@@ -482,6 +533,7 @@ function telemetryContext(app) {
  *   — every target in the reference carries the hash, and clients only
  *   reliably navigate those; without it the bare same-node `/page/x.mu` form
  *   is emitted.
+ * @param {string[]} [context.extraTelemetry] - Additional crew readings.
  * @param {object} [context.telemetry] - Raw Signal K self-path values. The
  *   `position` key takes the `navigation.position` object
  *   (`{latitude, longitude}`, optionally `{value}` wrapped).
@@ -497,10 +549,13 @@ function renderPage(context = {}) {
 
   const body = telemetryLines(cfg.telemetry);
 
-  if (body.length) {
+  const extra = cfg.extraTelemetry ?? [];
+  if (body.length || extra.length) {
     lines.push("");
     lines.push(TELEMETRY_SECTION);
     lines.push(...body.map(colorizeSystems));
+    // Keep Signal K text literal and prevent a reading from becoming Micron markup.
+    lines.push(...extra.map((line) => "• " + line.replaceAll("`", "'")));
   }
 
   const footer = readString(cfg.footer);
@@ -838,6 +893,7 @@ module.exports = {
   renderPage,
   telemetryLines,
   telemetryContext,
+  extraTelemetryLines,
   formatRequestLog,
   readString,
   readNumber,

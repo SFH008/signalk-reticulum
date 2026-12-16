@@ -68,6 +68,12 @@ Internet state changes from `network.internet.state` (supplied by the `signalk-i
 
 The **Connectivity-change trigger paths** list holds the Signal K paths to watch; add any other connectivity indicators your boat publishes. Subscribing to a path the server never publishes is harmless. Clear the list to disable.
 
+### Extra Signal K paths
+
+Add a path relative to `vessels.self`, a label, and where you want it displayed: the LXMF `status` reply, the NomadNet index, or both. Format readings as reported by Signal K or convert a ratio to percent, m/s to knots, or kelvin to Celsius. Missing readings and structured values are omitted.
+
+Only enrolled crew see the extra readings. A NomadNet client must identify its link with the identity hash enrolled in Signal K. The built-in status readings follow the site's existing access behavior.
+
 ### Telemetry
 
 Under **Telemetry** the node can exchange telemetry with the crew's handheld devices (Sideband, NomadNet, MeshChat):
