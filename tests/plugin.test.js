@@ -528,6 +528,7 @@ test("schema exposes identity and interface groups with the AutoInterface defaul
     "crew",
     "propagation",
     "nomadnet",
+    "extra_signal_k_paths",
     "telemetry",
     "rfed",
     "appearance",
@@ -2740,6 +2741,53 @@ test("the served index page shows the vessel name", async () => {
   const dest = FakeNomadDestination.instances[0];
   const page = await dest.registered[0].options.responseGenerator();
   assert.deepEqual(Buffer.from(page).toString("utf8"), ">>S/Y Bergie\n");
+});
+
+test("NomadNet index adds fresh configured readings for identified crew", async () => {
+  const app = makeApp();
+  const plugin = makePlugin(app);
+  const identityHash = Buffer.alloc(16, 3);
+  let speed = 3;
+  app.getSelfPath = (path) => {
+    if (path === "test.speed") return speed;
+    if (path === "test.status") return "Status only";
+    return undefined;
+  };
+  FakeNomadDestination.instances.length = 0;
+  try {
+    await plugin.start({
+      nomadnet: { enabled: true },
+      crew: [{ name: "Crew", identity: identityHash.toString("hex") }],
+      extra_signal_k_paths: [
+        {
+          path: "test.speed",
+          label: "Speed",
+          show_in: "both",
+          format: "knots",
+        },
+        { path: "test.status", label: "Status", show_in: "status" },
+        { path: "test.missing", label: "Missing", show_in: "nomadnet" },
+      ],
+    });
+    const fetch =
+      FakeNomadDestination.instances[0].registered[0].options.responseGenerator;
+    const read = async (identity) =>
+      Buffer.from(await fetch("/page/index.mu", null, null, identity)).toString(
+        "utf8",
+      );
+    const crewPage = await read({ identityHash });
+    assert.match(crewPage, /Speed: 5\.8 kn/);
+    assert.doesNotMatch(crewPage, /Status only|Missing/);
+    speed = 4;
+    assert.match(await read({ identityHash }), /Speed: 7\.8 kn/);
+    assert.doesNotMatch(await read(null), /Speed:/);
+    assert.doesNotMatch(
+      await read({ identityHash: Buffer.alloc(16, 4) }),
+      /Speed:/,
+    );
+  } finally {
+    await plugin.stop();
+  }
 });
 
 test("start serves the briefing page to identified crew and links it from the index", async () => {

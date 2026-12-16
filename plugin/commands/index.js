@@ -6,7 +6,7 @@
  *   - `crewOnly`  (boolean) — only run for messages from configured crew,
  *   - `example`   (string)  — a human-readable example of the trigger,
  *   - `accept(message, settings)`  — whether this command handles the message,
- *   - `handle(message, settings, deliver, app, linkId)` — performs the action.
+ *   - `handle(message, settings, deliver, app, linkId, fromCrew)` — performs the action.
  *
  * {@link handleMessage} dispatches an incoming LXMF message to the first
  * command whose `accept` returns true (first match wins), replying through the
@@ -91,7 +91,14 @@ async function handleMessage(message, settings, deliver, app, linkId) {
       continue;
     }
     try {
-      await command.handle(message, settings, replyDeliver, app, linkId);
+      await command.handle(
+        message,
+        settings,
+        replyDeliver,
+        app,
+        linkId,
+        fromCrew,
+      );
       if (app && typeof app.debug === "function") {
         app.debug(`LXMF message handled by command "${name}"`);
       }

@@ -1,6 +1,10 @@
 # Changelog
 ## [Unreleased]
 
+### Added
+
+- Configure individual Signal K readings for the crew LXMF Status reply, NomadNet index, or both, with labels and optional unit conversions.
+
 ## [0.11.1] - 2026-12-05
 
 ## [0.11.0] - 2026-12-05

@@ -3,7 +3,7 @@
  * same lines the NomadNet index page renders under "Vessel status" (state,
  * position, anchor, depth, tide, wind, house battery), produced by the same
  * {@link module:plugin/nomadnet} formatters so the page and the reply can
- * never drift apart.
+ * stay consistent. Enrolled crew also see configured extra readings.
  *
  * The vessel name is not included: the sender already sees it as the
  * destination's announced display name. LXMF carries long payloads (and a
@@ -25,7 +25,11 @@
  */
 
 const { toHex } = require("@reticulum/core");
-const { telemetryContext, telemetryLines } = require("../nomadnet");
+const {
+  extraTelemetryLines,
+  telemetryContext,
+  telemetryLines,
+} = require("../nomadnet");
 const { markdownize, markdownJoin } = require("../markdown");
 
 /** Reply shown when the server reports none of the known readings. */
@@ -43,12 +47,21 @@ module.exports = {
   // hash; the arrival `linkId` is forwarded so the reply rides back over the
   // same established Link the request came on (undefined for opportunistic
   // inbound messages) — same policy as the ping command.
-  handle: (message, _settings, deliver, app, linkId) => {
-    const lines = telemetryLines(telemetryContext(app));
+  handle: (message, settings, deliver, app, linkId, fromCrew) => {
+    const lines = telemetryLines(telemetryContext(app)).map(markdownize);
+    if (fromCrew) {
+      for (const line of extraTelemetryLines(
+        app,
+        settings?.extra_signal_k_paths,
+        "status",
+      )) {
+        lines.push(markdownize(line.replace(/[\\`*_[\]<>!&~]/gu, "\\$&")));
+      }
+    }
     return deliver(
       toHex(message.sourceHash),
       "",
-      lines.length ? markdownJoin(lines.map(markdownize)) : EMPTY_REPLY,
+      lines.length ? markdownJoin(lines) : EMPTY_REPLY,
       linkId,
       { markdown: true },
     );

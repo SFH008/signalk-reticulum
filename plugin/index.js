@@ -40,6 +40,7 @@ const {
   readPosition,
   readString,
   telemetryContext,
+  extraTelemetryLines,
 } = require("./nomadnet");
 const {
   loadBriefing,
@@ -1967,25 +1968,33 @@ module.exports = (app) => {
               {
                 displayName: nodeDisplayName,
                 announceIntervalMs,
-                getContext: (remoteIdentity) => ({
-                  vesselName: readSelf(app, "name"),
-                  banner: config.nomadnet && config.nomadnet.banner,
-                  footer: config.nomadnet && config.nomadnet.footer,
-                  // Shared with the LXMF Status command, so the browsed page
-                  // and the mesh reply always agree
-                  telemetry: telemetryContext(app),
-                  // Crew pages are linked from the index only to identified
-                  // crew; anonymous or non-crew viewers get no section and
-                  // never learn the pages exist
-                  ...(serveCrewBriefing &&
-                  isCrewIdentity(remoteIdentity, config.crew, app.debug)
-                    ? {
-                        crewPages: [
-                          { path: BRIEFING_PATH, label: "Passage briefing" },
-                        ],
-                      }
-                    : {}),
-                }),
+                getContext: (remoteIdentity) => {
+                  const fromCrew = isCrewIdentity(
+                    remoteIdentity,
+                    config.crew,
+                    app.debug,
+                  );
+                  return {
+                    vesselName: readSelf(app, "name"),
+                    banner: config.nomadnet.banner,
+                    footer: config.nomadnet.footer,
+                    telemetry: telemetryContext(app),
+                    extraTelemetry: fromCrew
+                      ? extraTelemetryLines(
+                          app,
+                          config.extra_signal_k_paths,
+                          "nomadnet",
+                        )
+                      : [],
+                    ...(serveCrewBriefing && fromCrew
+                      ? {
+                          crewPages: [
+                            { path: BRIEFING_PATH, label: "Passage briefing" },
+                          ],
+                        }
+                      : {}),
+                  };
+                },
                 // Crew-only page: the provider re-checks the requester so a
                 // peer who knows the path by heart gets a crew-only notice
                 // instead of the briefing

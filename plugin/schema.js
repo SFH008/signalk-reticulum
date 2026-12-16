@@ -557,6 +557,54 @@ function buildPluginSchema(interfaces) {
         },
         additionalProperties: false,
       },
+      extra_signal_k_paths: {
+        type: "array",
+        title: "Extra Signal K paths",
+        description:
+          "Add individual vessel readings for enrolled crew. NomadNet readers " +
+          "must identify their link with a crew identity. Missing readings " +
+          "are omitted.",
+        default: [],
+        items: {
+          type: "object",
+          title: "Signal K reading",
+          required: ["path", "label", "show_in"],
+          properties: {
+            path: {
+              type: "string",
+              title: "Signal K path",
+              description:
+                "Path under vessels.self, e.g. navigation.speedOverGround.",
+              pattern: "^[^.\\s]+(?:\\.[^.\\s]+)+$",
+            },
+            label: {
+              type: "string",
+              title: "Display label",
+              minLength: 1,
+            },
+            show_in: {
+              type: "string",
+              title: "Show in",
+              enum: ["status", "nomadnet", "both"],
+              enumNames: ["LXMF Status reply", "NomadNet page", "Both"],
+              default: "status",
+            },
+            format: {
+              type: "string",
+              title: "Display format",
+              enum: ["auto", "percent", "knots", "celsius"],
+              enumNames: [
+                "Signal K value and available units",
+                "Percentage (from ratio)",
+                "Knots (from m/s)",
+                "Celsius (from kelvin)",
+              ],
+              default: "auto",
+            },
+          },
+          additionalProperties: false,
+        },
+      },
       telemetry: {
         type: "object",
         title: "Telemetry",
@@ -982,6 +1030,7 @@ const ADVANCED_GROUPS = [
   "traffic_limits",
   "propagation",
   "nomadnet",
+  "extra_signal_k_paths",
   "telemetry",
   "rfed",
   "stamps",

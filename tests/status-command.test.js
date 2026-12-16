@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { commands } = require("../plugin/commands");
+const { commands, handleMessage } = require("../plugin/commands");
 const status = require("../plugin/commands/status");
 
 const SOURCE = new Uint8Array(16).fill(5);
@@ -84,6 +84,44 @@ test("status replies with the same lines the NomadNet page renders", async () =>
   );
   assert.equal(calls[0].title, "");
   assert.deepEqual(calls[0].opts, { markdown: true });
+});
+
+test("status adds selected live readings for enrolled crew only", async () => {
+  const { deliver, calls } = makeDeliver();
+  const app = makeApp({
+    "test.voltage": { value: 12.7, meta: { units: "V" } },
+    "test.charge": 0.6,
+    "test.flag": false,
+    "test.page": "page only",
+  });
+  const settings = {
+    crew: [{ name: "Crew", destination: SOURCE_HEX }],
+    extra_signal_k_paths: [
+      { path: "test.voltage", label: "Voltage", show_in: "status" },
+      {
+        path: "test.charge",
+        label: "Charge",
+        show_in: "both",
+        format: "percent",
+      },
+      { path: "test.flag", label: "Switch", show_in: "status" },
+      { path: "test.missing", label: "Missing", show_in: "status" },
+      { path: "test.page", label: "Page", show_in: "nomadnet" },
+    ],
+  };
+
+  await handleMessage(makeMessage("status"), settings, deliver, app);
+  assert.equal(
+    calls[0].content,
+    "- **Voltage:** 12.7 V\n- **Charge:** 60 %\n- **Switch:** No",
+  );
+  await handleMessage(
+    makeMessage("status", new Uint8Array(16)),
+    settings,
+    deliver,
+    app,
+  );
+  assert.equal(calls[1].content, "No telemetry available");
 });
 
 test("status sends the whole report as a single message", async () => {
